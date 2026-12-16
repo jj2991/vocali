@@ -8,7 +8,7 @@ const OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'escuro', label: 'Escuro' },
 ];
 
-/** Troca de tema: aparece no login e em Configurações. */
+/** Troca de tema (Sistema, Claro, Escuro). */
 export function ThemeSwitcher() {
   const { preference, setPreference } = useTheme();
   return (

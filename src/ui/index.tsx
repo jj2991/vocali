@@ -21,7 +21,6 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { radius, space } from '../config/brand';
 import { useTheme } from '../state/ThemeProvider';
-import { Fab } from './extra';
 import { Backdrop, GlassFill, useGlassShadow } from './glass';
 
 /** Altura reservada para a barra de abas flutuante. */
@@ -55,18 +54,15 @@ export function Screen({
   scroll = true,
   edges = ['left', 'right'],
   footer,
-  fab,
 }: {
   children: ReactNode;
   scroll?: boolean;
   edges?: Edge[];
   footer?: ReactNode;
-  /** Mostra o botão flutuante "Anotar" (Caixa de Descobertas). */
-  fab?: boolean;
 }) {
   const { colors } = useTheme();
   const inTabs = useInTabs();
-  const bottom = inTabs ? TAB_BAR_SPACE + (fab ? 56 : 0) : space.xxl * 2 + (fab ? 40 : 0);
+  const bottom = inTabs ? TAB_BAR_SPACE : space.xxl * 2;
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: bottom }}
@@ -90,7 +86,6 @@ export function Screen({
           </View>
         ) : null}
       </KeyboardAvoidingView>
-      {fab ? <Fab /> : null}
     </SafeAreaView>
   );
 }

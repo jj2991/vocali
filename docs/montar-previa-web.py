@@ -18,6 +18,7 @@ assert '</script' not in js.lower()
 html = open(os.path.join(root, 'index.html'), encoding='utf-8').read()
 html = html.replace('<html lang="en">', '<html lang="pt-BR">')
 html = re.sub(r'<link rel="icon"[^>]*>', '', html)
+html = html.replace('</title>', '</title><meta name="claude:search" content="Prévia de um app de inglês para celular. Tem uma prova de proficiência de 65 questões com tema à escolha, 40 segundos por questão e correção explicada, e uma aba com 10 palavras ou expressões por dia, com pronúncia e treino. Visual azul-marinho com vidro, em tema claro ou escuro.">', 1)
 html = html.replace('</head>', '<style>body{background:#DCE6F5}#root{max-width:480px;width:100%;margin:0 auto;box-shadow:0 0 24px rgba(0,0,0,.12)}@media (prefers-color-scheme:dark){body{background:#071127}}</style></head>')
 pre = """<script>
 // Prévia web: o app usa caminhos como /hoje.
