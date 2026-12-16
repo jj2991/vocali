@@ -5,8 +5,8 @@
  * Estrutura de cada prova (igual ao modelo original): 10 questões por nível (A1 → C2) e
  * 5 de leitura (R1 → R5, da mais fácil para a mais difícil), 3 alternativas cada.
  */
-import { PATTERNS } from '../content/proficiency/patterns';
-import { LEVELS, type Level, type ThemeBank } from '../content/proficiency/types';
+import type { Course } from '../content/course';
+import { LEVELS, type Level, type Pattern, type ThemeBank } from '../content/types';
 
 export const QUESTIONS_PER_LEVEL = 10;
 export const READING_SLOTS = 5;
@@ -48,11 +48,11 @@ const lines = (raw: string) =>
     .map((l) => l.trim())
     .filter((l) => l && !l.startsWith('#'));
 
-export function parseBank(theme: ThemeBank): BankItem[] {
+export function parseBank(theme: ThemeBank, patterns: Record<string, Pattern>): BankItem[] {
   const out: BankItem[] = [];
   for (const line of lines(theme.grammar)) {
     const [pattern, prompt, correct, w1, w2, note] = line.split('|').map((x) => x.trim());
-    const p = PATTERNS[pattern];
+    const p = patterns[pattern];
     if (!p) throw new Error(`Padrão desconhecido "${pattern}" em: ${line}`);
     out.push({ id: `${theme.id}:${hashText(prompt)}`, theme: theme.id, section: p.level, pattern, prompt, correct, wrong: [w1, w2], note: note || undefined });
   }
@@ -189,23 +189,23 @@ export function score(questions: TestQuestion[], answers: (number | null)[]): Sc
 
 export interface Explanation {
   topic: string;
-  /** Por que a certa está certa (em inglês). */
+  /** Por que a certa está certa (no idioma da prova). */
   correct: string;
-  /** Por que cada errada não serve (em inglês). */
+  /** Por que cada errada não serve (no idioma da prova). */
   wrong: { option: string; why: string }[];
 }
 
 const fill = (t: string, it: BankItem) => t.replaceAll('{c}', it.correct).replaceAll('{a}', it.wrong[0]).replaceAll('{b}', it.wrong[1]);
 
-export function explain(it: BankItem): Explanation {
+export function explain(it: BankItem, course: Pick<Course, 'patterns' | 'review'>): Explanation {
   if (it.section === 'R') {
     return {
-      topic: 'Reading comprehension',
+      topic: course.review.readingTopic,
       correct: it.whyCorrect ?? '',
       wrong: it.wrong.map((w, i) => ({ option: w, why: it.whyWrong?.[i] ?? '' })),
     };
   }
-  const p = PATTERNS[it.pattern];
+  const p = course.patterns[it.pattern];
   const key = (s: string) => s.toLowerCase();
   if (p.why) {
     const correct = [p.rule, p.why[key(it.correct)], it.note].filter(Boolean).join(' ');

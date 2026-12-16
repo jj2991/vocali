@@ -1,6 +1,10 @@
-import { PACKETS, WORDS } from '@/content/words';
+import { COURSES } from '@/content/courses';
+import { ENGLISH } from '@/content/en';
+import { packetsOf } from '@/state/CourseProvider';
 import { score, type TestQuestion } from '@/domain/proficiency';
 import { emptyWords, ensureToday, streak, toggleLearned } from '@/domain/study';
+
+const PACKETS = packetsOf(ENGLISH.words);
 
 test('nível estimado: último nível consecutivo com 7/10 ou mais', () => {
   const qs: TestQuestion[] = [];
@@ -39,7 +43,8 @@ test('sequência de dias completos', () => {
   expect(streak(s, '2026-01-05')).toBe(0);
 });
 
-test('conteúdo das palavras: sem repetição e com tradução, exemplo e pronúncia', () => {
+test.each(COURSES.map((c) => [c.id, c] as const))('conteúdo das palavras (%s): sem repetição e com tradução, exemplo e pronúncia', (_id, course) => {
+  const WORDS = course.words;
   const terms = WORDS.map((w) => w.term.toLowerCase());
   expect(terms.filter((t, i) => terms.indexOf(t) !== i)).toEqual([]);
   for (const w of WORDS) {
@@ -47,4 +52,5 @@ test('conteúdo das palavras: sem repetição e com tradução, exemplo e pronú
   }
   expect(WORDS.filter((w) => !w.ipa).map((w) => w.term)).toEqual([]);
   expect(WORDS.length % 10).toBe(0);
+  expect(WORDS.length).toBeGreaterThanOrEqual(600);
 });

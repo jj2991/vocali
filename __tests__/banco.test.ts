@@ -1,11 +1,13 @@
-/** Confere o banco de questões de todos os temas: formato, gabarito, explicações e quantidade. */
-import { THEMES } from '@/content/proficiency';
-import { PATTERNS } from '@/content/proficiency/patterns';
-import { LEVELS } from '@/content/proficiency/types';
+/** Confere o banco de questões de todos os temas de todos os idiomas: formato, gabarito, explicações e quantidade. */
+import { COURSES } from '@/content/courses';
+import { LEVELS } from '@/content/types';
 import { buildTest, distinctTests, explain, parseBank, TOTAL_QUESTIONS } from '@/domain/proficiency';
 
-describe.each(THEMES.map((t) => [t.id, t] as const))('tema %s', (_id, theme) => {
-  const bank = parseBank(theme);
+const cases = COURSES.flatMap((c) => c.themes.map((t) => [`${c.id}/${t.id}`, c, t] as const));
+
+describe.each(cases)('tema %s', (_id, course, theme) => {
+  const bank = parseBank(theme, course.patterns);
+  const PATTERNS = course.patterns;
 
   test('cada questão tem 3 alternativas diferentes, lacuna e explicações', () => {
     const problems: string[] = [];
@@ -14,7 +16,7 @@ describe.each(THEMES.map((t) => [t.id, t] as const))('tema %s', (_id, theme) => 
       if (opts.some((o) => !o)) problems.push(`alternativa vazia: ${it.prompt}`);
       if (new Set(opts.map((o) => o.toLowerCase())).size !== 3) problems.push(`alternativas repetidas: ${it.prompt}`);
       if (it.section !== 'R' && !it.prompt.includes('___')) problems.push(`sem lacuna: ${it.prompt}`);
-      const ex = explain(it);
+      const ex = explain(it, course);
       if (!ex.correct) problems.push(`sem explicação da certa: ${it.prompt}`);
       for (const w of ex.wrong) if (!w.why) problems.push(`sem explicação para "${w.option}": ${it.prompt}`);
       const p = PATTERNS[it.pattern];

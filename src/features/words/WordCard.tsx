@@ -3,14 +3,15 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { radius, space } from '@/config/brand';
-import type { Word } from '@/content/words';
+import type { Word } from '@/content/types';
+import { useCourse } from '@/state/CourseProvider';
 import { useTheme } from '@/state/ThemeProvider';
 import { Row, Txt } from '@/ui';
-import { speak } from './speak';
 
 /** Cartão de uma palavra: termo, pronúncia, tradução (toque para mostrar), exemplo e "Aprendi". */
 export function WordCard({ word, index, learned, onToggle }: { word: Word; index: number; learned: boolean; onToggle: () => void }) {
   const { colors } = useTheme();
+  const { speak } = useCourse();
   const [open, setOpen] = useState(false);
   return (
     <View
@@ -18,7 +19,7 @@ export function WordCard({ word, index, learned, onToggle }: { word: Word; index
       style={{ backgroundColor: colors.card, borderRadius: radius.lg, padding: space.lg, gap: space.sm, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: learned ? colors.success : colors.border }}>
       <Row style={{ alignItems: 'flex-start' }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`${word.term}. ${open ? 'Esconder' : 'Mostrar'} tradução`} onPress={() => setOpen(!open)} style={{ flex: 1, gap: 2 }}>
-          <Txt variant="heading">{word.term}</Txt>
+          <Txt testID={`termo-${index}`} variant="heading">{word.term}</Txt>
           {word.ipa ? <Txt variant="small">/{word.ipa}/</Txt> : null}
         </Pressable>
         <Pressable testID={`ouvir-${index}`} accessibilityRole="button" accessibilityLabel={`Ouvir ${word.term}`} hitSlop={8} onPress={() => speak(word.term)} style={{ padding: 6 }}>

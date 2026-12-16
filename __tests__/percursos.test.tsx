@@ -6,9 +6,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Alert } from 'react-native';
 
-import { THEMES } from '@/content/proficiency';
-import { packet } from '@/content/words';
+import { ENGLISH } from '@/content/en';
+import { SPANISH } from '@/content/es';
 import { parseBank, TOTAL_QUESTIONS } from '@/domain/proficiency';
+import { packetOf } from '@/state/CourseProvider';
 
 jest.setTimeout(60000);
 jest.mock('expo-speech', () => ({ speak: jest.fn(), stop: jest.fn() }));
@@ -22,11 +23,11 @@ jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
 });
 
 let current: Awaited<ReturnType<typeof renderRouter>> | null = null;
-async function openApp(initialUrl = '/') {
+async function openApp(initialUrl = '/en') {
   current = await renderRouter('./src/app', { initialUrl });
   await waitFor(() => expect(screen.queryByLabelText('Carregando')).toBeNull());
 }
-async function reopenApp(initialUrl = '/') {
+async function reopenApp(initialUrl = '/en') {
   await act(async () => current?.unmount());
   await openApp(initialUrl);
 }
@@ -34,12 +35,45 @@ const press = (id: string) => fireEvent.press(screen.getByTestId(id));
 const flat = (c: unknown): string => (Array.isArray(c) ? c.map(flat).join('') : c == null || typeof c === 'boolean' ? '' : typeof c === 'object' ? flat((c as { props?: { children?: unknown } }).props?.children) : String(c));
 const text = (id: string) => flat(screen.getByTestId(id).props.children);
 
-const bank = parseBank(THEMES[0]);
-const correctOf = (prompt: string) => bank.find((b) => b.prompt === prompt)!.correct;
+const THEMES = ENGLISH.themes;
+const bank = [...ENGLISH.themes.map((t) => parseBank(t, ENGLISH.patterns)), ...SPANISH.themes.map((t) => parseBank(t, SPANISH.patterns))];
+// O tema aberto em cada teste vem primeiro: um enunciado igual em outro tema não atrapalha.
+const correctOf = (prompt: string, theme = 0) => [bank[theme], ...bank].flat().find((b) => b.prompt === prompt)!.correct;
 
 beforeEach(async () => {
   await AsyncStorage.clear();
   alertAnswer = null;
+});
+
+test('tela inicial: escolher a bandeira leva ao idioma, e o app lembra a escolha', async () => {
+  await openApp('/');
+  expect(await screen.findByTestId('idioma-en')).toBeTruthy();
+  expect(screen.getByTestId('idioma-es')).toBeTruthy();
+  await press('idioma-es');
+  expect(await screen.findByTestId('comecar-prova')).toBeTruthy();
+  for (const t of SPANISH.themes) expect(screen.getByTestId(`tema-${t.id}`)).toBeTruthy();
+  await press('trocar-idioma');
+  expect(await screen.findByTestId('idioma-en')).toBeTruthy();
+  await reopenApp('/');
+  await screen.findByTestId('idioma-es');
+  expect(screen.getByText('Continuar')).toBeTruthy();
+});
+
+test('prova em espanhol respondendo certo: 65/65, nível C2 e correção em espanhol', async () => {
+  await openApp('/es');
+  await press(`tema-${SPANISH.themes[1].id}`);
+  await press('comecar-prova');
+  for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+    await screen.findByTestId('prova-enunciado');
+    const right = correctOf(text('prova-enunciado'), ENGLISH.themes.length + 1);
+    const opt = [0, 1, 2].find((k) => text(`opcao-texto-${k}`) === right)!;
+    await press(`opcao-${opt}`);
+    await press('proxima');
+  }
+  expect(await screen.findByTestId('resultado-total')).toBeTruthy();
+  expect(text('resultado-total')).toContain(`${TOTAL_QUESTIONS}/${TOTAL_QUESTIONS}`);
+  expect(text('resultado-nivel')).toBe('C2');
+  expect(screen.getAllByText(/Por qué las otras opciones no sirven/).length).toBeGreaterThan(0);
 });
 
 test('abre direto na aba Teste com os temas', async () => {
@@ -112,9 +146,9 @@ test('prova interrompida (app fechado) vira resultado ao reabrir; a próxima pro
 });
 
 test('palavras do dia: 10 palavras, marcar aprendida e treino; tudo continua ao reabrir', async () => {
-  await openApp('/palavras');
+  await openApp('/en/palavras');
   expect(await screen.findByTestId('palavras-dia')).toBeTruthy();
-  const words = packet(0);
+  const words = packetOf(ENGLISH.words, 0);
   for (let i = 0; i < 10; i++) expect(screen.getByTestId(`palavra-${i}`)).toBeTruthy();
   await press('mostrar-0');
   expect(text('traducao-0')).toBe(words[0].pt);
@@ -129,7 +163,19 @@ test('palavras do dia: 10 palavras, marcar aprendida e treino; tudo continua ao 
   }
   expect(text('treino-placar')).toBe('10/10');
   await press('treino-voltar');
-  await reopenApp('/palavras');
+  await reopenApp('/en/palavras');
   await screen.findByTestId('palavras-progresso');
   expect(text('palavras-progresso')).toContain('aprendeu as 10');
+});
+
+test('palavras do dia em espanhol são independentes das de inglês', async () => {
+  await openApp('/es/palavras');
+  expect(await screen.findByTestId('palavras-dia')).toBeTruthy();
+  const words = packetOf(SPANISH.words, 0);
+  expect(text('termo-0')).toBe(words[0].term);
+  await press('aprendi-0');
+  expect(text('palavras-progresso')).toContain('1 de 10');
+  await reopenApp('/en/palavras');
+  await screen.findByTestId('palavras-progresso');
+  expect(text('palavras-progresso')).toContain('0 de 10');
 });

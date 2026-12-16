@@ -4,16 +4,16 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { themeById } from '../content/proficiency';
-import { PACKETS } from '../content/words';
+import type { Course } from '../content/course';
 import { dayKey } from '../domain/dates';
 import { parseBank } from '../domain/proficiency';
 import * as S from '../domain/study';
 import { newId } from '../lib/id';
 import { readJson, writeJson } from '../storage/kv';
+import { packetsOf } from './CourseProvider';
 
-const KEY_PROVA = 'prova';
-const KEY_WORDS = 'palavras';
+/** Chaves gravadas no aparelho para cada curso (o inglês usa as chaves antigas, sem prefixo). */
+export const studyKeys = (course: Pick<Course, 'storagePrefix'>) => ({ prova: `${course.storagePrefix}prova`, words: `${course.storagePrefix}palavras` });
 
 interface StudyCtx {
   status: 'loading' | 'ready' | 'error';
@@ -37,7 +37,9 @@ const Ctx = createContext<StudyCtx | null>(null);
 
 const systemClock = () => new Date();
 
-export function StudyProvider({ children, clock = systemClock }: { children: ReactNode; clock?: () => Date }) {
+export function StudyProvider({ course, children, clock = systemClock }: { course: Course; children: ReactNode; clock?: () => Date }) {
+  const keys = useMemo(() => studyKeys(course), [course]);
+  const PACKETS = packetsOf(course.words);
   const [status, setStatus] = useState<StudyCtx['status']>('loading');
   const [error, setError] = useState<string>();
   const [prova, setProva] = useState<S.ProvaState>(S.emptyProva);
@@ -49,23 +51,23 @@ export function StudyProvider({ children, clock = systemClock }: { children: Rea
   const saveProva = useCallback(async (next: S.ProvaState) => {
     provaRef.current = next;
     setProva(next);
-    await writeJson(KEY_PROVA, next);
+    await writeJson(keys.prova, next);
     return next;
-  }, []);
+  }, [keys]);
   const saveWords = useCallback(async (next: S.WordsState) => {
     wordsRef.current = next;
     setWords(next);
-    await writeJson(KEY_WORDS, next);
-  }, []);
+    await writeJson(keys.words, next);
+  }, [keys]);
 
   const load = useCallback(async () => {
     setStatus('loading');
     try {
-      let p = (await readJson<S.ProvaState>(KEY_PROVA)) ?? S.emptyProva();
+      let p = (await readJson<S.ProvaState>(keys.prova)) ?? S.emptyProva();
       // Prova que ficou aberta quando o app foi fechado: é encerrada com o que foi respondido.
       if (p.current) p = S.finishTest(p, clock(), true);
       const t = dayKey(clock());
-      const w = S.ensureToday((await readJson<S.WordsState>(KEY_WORDS)) ?? S.emptyWords(), t, PACKETS);
+      const w = S.ensureToday((await readJson<S.WordsState>(keys.words)) ?? S.emptyWords(), t, PACKETS);
       await saveProva(p);
       await saveWords(w);
       setToday(t);
@@ -74,7 +76,7 @@ export function StudyProvider({ children, clock = systemClock }: { children: Rea
       setError(e instanceof Error ? e.message : 'Não foi possível ler os dados do aparelho.');
       setStatus('error');
     }
-  }, [clock, saveProva, saveWords]);
+  }, [clock, saveProva, saveWords, PACKETS]);
 
   useEffect(() => {
     load();
@@ -91,7 +93,7 @@ export function StudyProvider({ children, clock = systemClock }: { children: Rea
       }
     }, 60_000);
     return () => clearInterval(id);
-  }, [status, today, clock, saveWords]);
+  }, [status, today, clock, saveWords, PACKETS]);
 
   const value = useMemo<StudyCtx>(
     () => ({
@@ -102,9 +104,9 @@ export function StudyProvider({ children, clock = systemClock }: { children: Rea
       words,
       today,
       startTest: async (themeId) => {
-        const theme = themeById(themeId);
+        const theme = course.themes.find((t) => t.id === themeId);
         if (!theme) throw new Error('Tema não encontrado.');
-        const next = S.startTest(provaRef.current, themeId, parseBank(theme), Math.floor(Math.random() * 2 ** 31), clock(), newId('p'));
+        const next = S.startTest(provaRef.current, themeId, parseBank(theme, course.patterns), Math.floor(Math.random() * 2 ** 31), clock(), newId('p'));
         await saveProva(next);
         return next.current!;
       },
@@ -118,7 +120,7 @@ export function StudyProvider({ children, clock = systemClock }: { children: Rea
         await saveProva(S.emptyProva());
       },
     }),
-    [status, error, load, prova, words, today, clock, saveProva, saveWords],
+    [status, error, load, prova, words, today, clock, saveProva, saveWords, course, PACKETS],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
