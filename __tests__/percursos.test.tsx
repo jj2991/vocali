@@ -179,3 +179,18 @@ test('palavras do dia em espanhol são independentes das de inglês', async () =
   await screen.findByTestId('palavras-progresso');
   expect(text('palavras-progresso')).toContain('0 de 10');
 });
+
+test('nas abas, o fim da rolagem fica acima da barra de abas flutuante (inglês e espanhol)', async () => {
+  const { TAB_BAR_HEIGHT } = jest.requireActual('@/ui');
+  const pad = () => screen.getByTestId('tela-rolagem').props.contentContainerStyle.paddingBottom as number;
+  for (const lang of ['en', 'es']) {
+    await act(async () => current?.unmount());
+    await openApp(`/${lang}`);
+    await screen.findByTestId('comecar-prova');
+    expect(pad()).toBeGreaterThan(TAB_BAR_HEIGHT + 12);
+    await act(async () => current?.unmount());
+    await openApp(`/${lang}/palavras`);
+    await screen.findAllByTestId('tela-rolagem');
+    expect(pad()).toBeGreaterThan(TAB_BAR_HEIGHT + 12);
+  }
+});

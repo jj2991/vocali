@@ -17,19 +17,34 @@ import {
 } from 'react-native';
 import { useSegments } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
 import { radius, space } from '../config/brand';
 import { useTheme } from '../state/ThemeProvider';
 import { Backdrop, GlassFill, useGlassShadow } from './glass';
 
-/** Altura reservada para a barra de abas flutuante. */
-export const TAB_BAR_SPACE = 118;
+/** Altura da barra de abas flutuante (usada também em app/[lang]/(tabs)/_layout.tsx). */
+export const TAB_BAR_HEIGHT = 72;
 
-/** true nas telas das abas (onde a barra flutuante cobre o rodapé). */
+/** Distância da barra de abas até a borda de baixo da tela. */
+export const tabBarBottom = (insetBottom: number) => Math.max(insetBottom, 12);
+
+/**
+ * true nas telas das abas (onde a barra flutuante cobre o rodapé).
+ * As rotas ficam em /[lang]/(tabs)/..., então o grupo (tabs) pode estar em qualquer posição.
+ */
 export function useInTabs() {
   const seg = useSegments() as string[];
-  return seg[0] === '(tabs)';
+  return seg.includes('(tabs)');
+}
+
+/** Espaço livre no fim da rolagem: acima da barra de abas (nas abas) ou da área segura de baixo (nas demais telas). */
+export function useBottomSpace(hasFooter = false) {
+  const inTabs = useInTabs();
+  const insets = useSafeAreaInsets();
+  if (inTabs) return TAB_BAR_HEIGHT + tabBarBottom(insets.bottom) + space.xl;
+  if (hasFooter) return space.lg;
+  return insets.bottom + space.xxl;
 }
 
 type Variant = 'title' | 'heading' | 'body' | 'muted' | 'small' | 'label' | 'display';
@@ -61,10 +76,11 @@ export function Screen({
   footer?: ReactNode;
 }) {
   const { colors } = useTheme();
-  const inTabs = useInTabs();
-  const bottom = inTabs ? TAB_BAR_SPACE : space.xxl * 2;
+  const insets = useSafeAreaInsets();
+  const bottom = useBottomSpace(!!footer);
   const body = scroll ? (
     <ScrollView
+      testID="tela-rolagem"
       contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: bottom }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
@@ -72,7 +88,7 @@ export function Screen({
       {children}
     </ScrollView>
   ) : (
-    <View style={{ flex: 1, padding: space.lg, gap: space.lg, paddingBottom: inTabs ? TAB_BAR_SPACE : space.lg }}>{children}</View>
+    <View style={{ flex: 1, padding: space.lg, gap: space.lg, paddingBottom: bottom }}>{children}</View>
   );
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -80,7 +96,7 @@ export function Screen({
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
         {body}
         {footer ? (
-          <View style={{ padding: space.lg, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.separator, overflow: 'hidden' }}>
+          <View style={{ padding: space.lg, paddingBottom: space.lg + insets.bottom, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.separator, overflow: 'hidden' }}>
             <GlassFill radius={0} />
             {footer}
           </View>

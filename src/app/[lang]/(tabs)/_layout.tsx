@@ -11,6 +11,7 @@ import { useTheme } from '@/state/ThemeProvider';
 import { FlagStack } from '@/ui/Flag';
 import { IconButton, type IconName } from '@/ui/extra';
 import { GlassFill, useGlassShadow } from '@/ui/glass';
+import { TAB_BAR_HEIGHT, tabBarBottom } from '@/ui';
 
 const icon = (name: IconName) =>
   function TabIcon({ color, size }: { color: ColorValue; size: number }) {
@@ -61,8 +62,8 @@ export default function TabsLayout() {
         tabBarStyle: {
           position: 'absolute',
           marginHorizontal: 16,
-          bottom: Math.max(insets.bottom, 12),
-          height: 72,
+          bottom: tabBarBottom(insets.bottom),
+          height: TAB_BAR_HEIGHT,
           paddingTop: 8,
           paddingBottom: 12,
           borderRadius: radius.xl,
